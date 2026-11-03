@@ -39,7 +39,7 @@ pub struct LinearExpr {
     pub(crate) offset: i64,
 }
 
-const OVERFLOW: &str = "linear expression overflows i64";
+pub(crate) const OVERFLOW: &str = "linear expression overflows i64";
 
 impl LinearExpr {
     /// The expression with no terms and offset `value`.

@@ -150,6 +150,26 @@ fn merging_cancels_coefficients_before_overflow() {
 }
 
 #[test]
+fn maximizing_negates_after_the_merge() {
+    let mut model = CpModel::new();
+    let x = model.new_var(0..=1);
+    // The unmerged `i64::MIN` coefficient has no negation, but the merged
+    // `i64::MIN + 1` has one, and the offset negates in doubles.
+    model.maximize(x * i64::MIN + x + i64::MIN);
+    let objective = model.proto().objective.as_option().unwrap();
+    assert_eq!(objective.vars, [0]);
+    assert_eq!(objective.coeffs, [i64::MAX]);
+    assert_eq!(objective.offset, 2.0_f64.powi(63));
+    assert_eq!(objective.scaling_factor, -1.0);
+
+    // A merged `i64::MIN` panics and keeps the old objective.
+    let failed = std::panic::catch_unwind(AssertUnwindSafe(|| model.maximize(x * i64::MIN)));
+    assert!(failed.is_err());
+    let objective = model.proto().objective.as_option().unwrap();
+    assert_eq!(objective.coeffs, [i64::MAX]);
+}
+
+#[test]
 fn overflowing_arithmetic_leaves_the_expression_intact() {
     let mut model = CpModel::new();
     let [x, y, z, w] = std::array::from_fn(|_| model.new_var(0..=1));

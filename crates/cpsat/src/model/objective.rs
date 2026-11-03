@@ -4,7 +4,7 @@
 use buffa::MessageField;
 
 use super::CpModel;
-use crate::expr::{FloatExpr, LinearExpr};
+use crate::expr::{FloatExpr, LinearExpr, OVERFLOW};
 use crate::proto::{CpObjectiveProto, FloatObjectiveProto};
 
 mod sealed {
@@ -73,17 +73,28 @@ impl CpModel {
         reason = "the schema stores the offset as a double, like Python"
     )]
     fn set_objective(&mut self, expr: LinearExpr, maximize: bool) {
-        // Like Python, maximizing minimizes `-expr` with a scaling factor
-        // of -1.
-        let (expr, scaling) = if maximize { (-expr, -1.0) } else { (expr, 1.0) };
         // Lower first, because the lowering can panic and must keep the old
         // objective.
-        let (vars, coeffs, offset) = expr.into_terms();
+        let (vars, mut coeffs, offset) = expr.into_terms();
+        let mut offset = offset as f64;
+        // Like Python, maximizing minimizes `-expr` with a scaling factor
+        // of -1. Negating after the merge panics only on a merged
+        // `i64::MIN` coefficient. The offset negates in `f64`, which holds
+        // `-i64::MIN` and rounds symmetrically.
+        let scaling = if maximize {
+            for coeff in &mut coeffs {
+                *coeff = coeff.checked_neg().expect(OVERFLOW);
+            }
+            offset = -offset;
+            -1.0
+        } else {
+            1.0
+        };
         self.clear_objective();
         self.0.objective = MessageField::some(CpObjectiveProto {
             vars,
             coeffs,
-            offset: offset as f64,
+            offset,
             scaling_factor: scaling,
             ..Default::default()
         });

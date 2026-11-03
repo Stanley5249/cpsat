@@ -9,6 +9,7 @@ mod var;
 pub use domain::Domain;
 pub use float::FloatExpr;
 pub use linear::LinearExpr;
+pub(crate) use linear::OVERFLOW;
 pub use var::{BoolVar, IntVar, IntervalVar};
 
 /// Converts a schema index into a `Vec` index, which panics for a negative
