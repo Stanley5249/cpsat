@@ -43,7 +43,7 @@ Loading OR-Tools at run time, as `ort`'s `load-dynamic` does, would need the C++
 
 ## Deployment
 
-A shipped executable needs the OR-Tools shared libraries beside it. Copy the contents of the runtime directory next to the executable. The directory also holds `licenses`, the notices that OR-Tools and its bundled libraries require you to ship with them.
+A shipped executable needs the OR-Tools shared libraries beside it. Copy the contents of the runtime directory next to the executable. Before you copy them, start the program with `cargo run`, `cargo test` or `cargo nextest run`, which put the libraries on `PATH`. On Windows, starting `target/debug/<name>.exe` directly shows a blocking dialog for each missing DLL. The directory also holds `licenses`, the notices that OR-Tools and its bundled libraries require you to ship with them.
 
 The runtime directory is the `runtime` folder in the `cpsat-sys` build output. To find it from your own build script, add `cpsat-sys` as a direct dependency and read `DEP_ORTOOLS_RUNTIME`, because Cargo passes it only to packages that depend on `cpsat-sys` directly.
 
