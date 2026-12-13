@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.0 # no major-version tag exists
-      - run: uvx tombi@1.8.4 format --quiet --check .
+      - run: uvx tombi@1.12.0 format --quiet --check .
 
   oxfmt:
     runs-on: ubuntu-24.04

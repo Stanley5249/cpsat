@@ -10,6 +10,19 @@ license.workspace = true
 keywords = ["constraint", "cp-sat", "optimization", "or-tools", "solver"]
 categories = ["algorithms", "api-bindings", "mathematics", "science"]
 
+[features]
+default = ["download-libortools", "text", "views"]
+# See the cpsat-sys features.
+build-libortools = ["cpsat-sys/build-libortools"]
+download-libortools = ["cpsat-sys/download-libortools"]
+# Proto3 JSON through serde.
+json = ["dep:serde", "buffa/json"]
+# Protobuf text format through buffa::text.
+text = ["buffa/text"]
+# Required. Buffa gates views together with the optional formats, and
+# solution callbacks read views.
+views = []
+
 [[bench]]
 harness = false
 name = "callbacks"
@@ -22,19 +35,6 @@ thiserror.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
-
-[features]
-default = ["download-libortools", "text", "views"]
-# See the cpsat-sys features.
-build-libortools = ["cpsat-sys/build-libortools"]
-download-libortools = ["cpsat-sys/download-libortools"]
-# Proto3 JSON through serde.
-json = ["buffa/json", "dep:serde"]
-# Protobuf text format through buffa::text.
-text = ["buffa/text"]
-# Required. Buffa gates views together with the optional formats, and
-# solution callbacks read views.
-views = []
 
 [lints]
 workspace = true

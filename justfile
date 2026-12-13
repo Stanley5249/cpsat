@@ -75,7 +75,7 @@ _fmt-cargo *args:
     cargo fmt --all {{ args }}
 
 _fmt-tombi *args:
-    tombi format --quiet {{ args }} .
+    uvx tombi@1.12.0 format --quiet {{ args }} .
 
 _fmt-oxfmt *args:
     bunx oxfmt {{ args }}

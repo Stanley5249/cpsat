@@ -75,10 +75,9 @@ The build script reads these environment variables:
 For development, also install:
 
 - [just](https://github.com/casey/just), and on Windows [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) for its recipes
-- [tombi](https://tombi-toml.github.io/tombi/)
 - [Bun](https://bun.sh/) for `bunx oxfmt`
 - [Buf](https://buf.build/docs/cli/installation/), only for `just gen-proto` and `just check-proto`
-- [uv](https://docs.astral.sh/uv/), only for `just gen-fixtures`, which regenerates the Python models in `crates/cpsat/tests/e2e/fixtures`
+- [uv](https://docs.astral.sh/uv/) for `uvx tombi`, and for `just gen-fixtures`, which regenerates the Python models in `crates/cpsat/tests/e2e/fixtures`
 
 ## Commands
 

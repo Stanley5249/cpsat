@@ -12,17 +12,17 @@ categories = ["algorithms", "external-ffi-bindings"]
 build = "build/main.rs"
 links = "ortools"
 
-[build-dependencies]
-anyhow.workspace = true
-cc.workspace = true
-sha2.workspace = true
-
 [features]
 default = ["download-libortools"]
 # Build OR-Tools from source with CMake. Wins over download-libortools.
 build-libortools = []
 # Download the official OR-Tools release.
 download-libortools = []
+
+[build-dependencies]
+anyhow.workspace = true
+cc.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true
