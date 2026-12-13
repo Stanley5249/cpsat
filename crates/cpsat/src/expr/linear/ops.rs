@@ -63,6 +63,14 @@ impl Operand for &LinearExpr {
     }
 }
 
+impl<T: Operand + Copy> Operand for &T {
+    const TERMS: usize = T::TERMS;
+
+    fn add_to(self, expr: &mut LinearExpr, sign: i64) {
+        (*self).add_to(expr, sign);
+    }
+}
+
 /// The sum of `operands`, reserving their terms up front.
 fn sum<T: Operand>(operands: impl Iterator<Item = T>) -> LinearExpr {
     let mut sum = LinearExpr::default();
@@ -105,11 +113,18 @@ macro_rules! sum {
 
 sum!(i64, IntVar, BoolVar, LinearExpr);
 
-impl<'a> Sum<&'a Self> for LinearExpr {
-    fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
-        sum(iter)
-    }
+/// `Sum` for each borrowed [`Operand`], like `Sum<&i64>` for `i64`.
+macro_rules! sum_borrowed {
+    ($($ty:ty),*) => {$(
+        impl<'a> Sum<&'a $ty> for LinearExpr {
+            fn sum<I: Iterator<Item = &'a $ty>>(iter: I) -> Self {
+                sum(iter)
+            }
+        }
+    )*};
 }
+
+sum_borrowed!(IntVar, BoolVar, LinearExpr);
 
 impl MulAssign<i64> for LinearExpr {
     /// Checks every product before the first change, like `add_scaled`.

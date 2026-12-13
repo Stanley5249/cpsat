@@ -219,6 +219,14 @@ fn accumulating_in_place_keeps_the_value_of_each_operand() {
     let doubled: LinearExpr = [&other, &other].into_iter().sum();
     assert_eq!(doubled.into_proto(), (2 * other.clone()).into_proto());
 
+    let vars = [x, y];
+    let borrowed: LinearExpr = vars.iter().sum();
+    let owned: LinearExpr = vars.into_iter().sum();
+    assert_eq!(borrowed.into_proto(), owned.into_proto());
+    let literals = [b, !b];
+    let borrowed: FloatExpr = literals.iter().sum();
+    assert_eq!(borrowed, literals.into_iter().sum());
+
     let mut float: FloatExpr = [x, y].into_iter().sum();
     float -= !b;
     float += &other;
