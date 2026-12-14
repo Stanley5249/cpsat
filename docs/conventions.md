@@ -1,6 +1,6 @@
 # Conventions
 
-Rules for doc comments, examples, and tests. They adapt the C++ and Python CP-SAT APIs at the OR-Tools version that `docs/parity.md` pins.
+Rules for doc comments, examples, and tests. They adapt the C++ and Python CP-SAT APIs at the OR-Tools version pinned in the [Python API comparison](parity.md).
 
 ## Sources
 
@@ -28,7 +28,7 @@ Rules for doc comments, examples, and tests. They adapt the C++ and Python CP-SA
 
 - **Summary.** One sentence. State the meaning as a formula where one exists, following C++, and fold Python's `Returns:` into it.
 - **Body.** CP-SAT restrictions, such as affine-only arguments, the Protobuf encoding where the caller sees it, and behavior that differs from Python. Name parameters in backticks in the prose. The signature documents their types, so there is no `Args` section.
-- **Errors and panics.** `# Errors` and `# Panics` appear only when the item can fail, and follow the Failure rule in `docs/design.md`. Each Python `Raises:` condition maps to one of them or to `validate`.
+- **Errors and panics.** `# Errors` and `# Panics` appear only when the item can fail, and follow the Failure rule in the [design guide](design.md). Each Python `Raises:` condition maps to one of them or to `validate`.
 - **Aliases.** `#[doc(alias)]` lists the Python and C++ names that differ from the Rust name, so rustdoc search finds the item under either. Aliases change only the documentation. The prose mentions Python only where the behavior differs, and a change to a mirrored item updates its `docs/parity.md` entry in the same commit.
 - **Presence.** The `missing_docs` lint requires a doc comment on every public item. `cpsat-sys` and the generated `proto` module expect the lint, because `bridge/bridge.h` and the `.proto` files document their items.
 
@@ -38,7 +38,7 @@ Rules for doc comments, examples, and tests. They adapt the C++ and Python CP-SA
 - **What runs.** Doctests build a model and do not solve it, because solve results belong to the tests. The crate root and `README.md` show a `no_run` solve.
 - **Content.** Each example adapts the matching official sample and names it in a comment. Without a sample, use the example in the `cp_model.proto` comment, and otherwise the smallest construction.
 - **Repeated variables.** Examples and tests create a fixed number of variables with `std::array::from_fn(|_| model.new_var(...))`, destructured as `let [x, y, z]` where possible, and a number that depends on data with `(0..n).map(...).collect()`.
-- **`crates/cpsat/examples/`** holds only `solve.rs`, which CI runs as the deployment check, and `crates/cpsat/benches/` measures the costs that `docs/design.md` decisions cite. Ported samples live in `tests/e2e/samples.rs`.
+- **`crates/cpsat/examples/`** holds only `solve.rs`, which CI runs as the deployment check, and `crates/cpsat/benches/` measures the costs that the [design decisions](design.md) cite. Ported samples live in `tests/e2e/samples.rs`.
 
 ## Internal items
 

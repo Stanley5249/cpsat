@@ -6,16 +6,18 @@ If you use Python's `CpModel`, the [Python API comparison] maps its methods to R
 
 ## Installation
 
-Install [Rust](https://rustup.rs/), `curl`, `tar` and a C++ compiler. The workspace [Cargo.toml](https://github.com/Stanley5249/cpsat/blob/main/Cargo.toml) lists the minimum Rust version under `rust-version`. The default build downloads the official OR-Tools binaries and compiles a small C++ bridge.
+Install [Rust](https://rustup.rs/) and a C++ compiler for your target. The build also runs `curl` and `tar`, which Windows 10 and most Linux distributions include. Check `rust-version` in the workspace [`Cargo.toml`][manifest] for the minimum Rust version.
 
-| Target                                              | Compiler        |
-| --------------------------------------------------- | --------------- |
-| `x86_64-pc-windows-msvc`                            | MSVC 2022       |
-| `x86_64-unknown-linux-gnu` with glibc 2.28 or later | GCC 11 or later |
+| Target                                              | Compiler               |
+| --------------------------------------------------- | ---------------------- |
+| `x86_64-pc-windows-msvc`                            | [MSVC 2022][msvc]      |
+| `x86_64-unknown-linux-gnu` with glibc 2.28 or later | [GCC 11 or later][gcc] |
 
 ```sh
 cargo add --git https://github.com/Stanley5249/cpsat cpsat
 ```
+
+The default build downloads the official OR-Tools binaries and compiles a small C++ bridge.
 
 ## Solve a model
 
@@ -77,24 +79,30 @@ To cancel from another thread, pass a `StopHandle` to `with_stop_handle` and cal
 
 ## Model data
 
-`CpModel::proto_mut` gives you access to the underlying `CpModelProto` for fields the modeling API does not cover. [Buffa] generates the model, parameter and response types. Unset optional parameters read as `None` in Rust. See [Protobuf defaults] for how OR-Tools interprets them.
+`CpModel::proto_mut` gives you access to the underlying `CpModelProto` for fields the modeling API does not cover. [Buffa](https://github.com/anthropics/buffa) generates the model, parameter and response types. Unset optional parameters read as `None` in Rust. OR-Tools applies the defaults from the schema when solving.
 
 The default features include `text` for Protobuf text format and `views` for callbacks. Keep `views` enabled even when you disable default features. Enable `json` for Proto3 JSON through Serde.
 
 ## Build and deployment
 
-Set `ORTOOLS_ROOT` to the absolute path of an existing OR-Tools installation to use it instead of downloading binaries. To build from source, install CMake and enable `build-libortools`. The default `download-libortools` feature takes effect when neither option applies.
+Set `ORTOOLS_ROOT` to the absolute path of an existing OR-Tools installation to use it instead of downloading binaries. To build from source, install [CMake](https://cmake.org/download/) and enable `build-libortools`. The default `download-libortools` feature takes effect when neither option applies.
 
-When you deploy an executable, copy the OR-Tools shared libraries and license notices alongside it. The [build guide] covers offline builds, linking and deployment.
+When you deploy an executable, copy the OR-Tools shared libraries and license notices alongside it.
 
-See [Contributing] to set up a development environment and run the tests.
+## Resources
 
+- [Build and deployment]
+- [Protobuf defaults]
+- [Contributing]
+
+[manifest]: https://github.com/Stanley5249/cpsat/blob/main/Cargo.toml
+[msvc]: https://learn.microsoft.com/en-us/cpp/build/vscpp-step-0-installation?view=msvc-170
+[gcc]: https://gcc.gnu.org/install/binaries.html
 [Python API comparison]: https://github.com/Stanley5249/cpsat/blob/main/docs/parity.md
-[Buffa]: https://github.com/anthropics/buffa
 [Protobuf defaults]: https://github.com/Stanley5249/cpsat/blob/main/docs/buffa-proto2-defaults.md
-[build guide]: https://github.com/Stanley5249/cpsat/blob/main/docs/build.md
+[Build and deployment]: https://github.com/Stanley5249/cpsat/blob/main/docs/build.md
 [Contributing]: https://github.com/Stanley5249/cpsat/blob/main/CONTRIBUTING.md
 
 ## License
 
-Licensed under either the [Apache License 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option. OR-Tools and the vendored `.proto` files are Apache-2.0.
+Choose either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) for cpsat. OR-Tools and the vendored `.proto` files use Apache-2.0.

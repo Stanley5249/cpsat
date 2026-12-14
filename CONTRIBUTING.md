@@ -2,7 +2,10 @@
 
 ## Prerequisites
 
-Start with the [build requirements](README.md#installation). Install [just](https://just.systems/man/en/packages.html), [Bun](https://bun.sh/docs/installation) for Oxfmt and [uv](https://docs.astral.sh/uv/getting-started/installation/) for Tombi and Python fixtures.
+Follow the [build requirements](README.md#installation).
+
+- Run project commands with [just](https://just.systems/man/en/packages.html).
+- Formatting uses [Bun](https://bun.sh/docs/installation) for Oxfmt and [uv](https://docs.astral.sh/uv/getting-started/installation/) for Tombi.
 
 Run `just` to list the recipes. Use `just fmt` to format changes, `just check` before a commit and `just ci` before a push or pull request.
 
@@ -10,7 +13,7 @@ Run `just` to list the recipes. Use `just fmt` to format changes, `just check` b
 
 - Open an issue before adding public API or changing a [design decision](docs/design.md).
 - Follow the [conventions](docs/conventions.md) for documentation, examples and tests. Update the [Python API comparison](docs/parity.md) when a mirrored method changes.
-- Follow the [maintenance guide](docs/maintenance.md) when upgrading OR-Tools, upgrading Buffa or adding a target. Only change vendored `.proto` files when upgrading OR-Tools.
+- Follow the [maintenance guide](docs/maintenance.md) for OR-Tools and Buffa upgrades or new targets. Only change vendored `.proto` files when upgrading OR-Tools.
 
 ## Generated files
 
@@ -24,7 +27,7 @@ Edit the source and regenerate the output with the matching recipe. Stage the ch
 
 ## Commits
 
-Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
+Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
 
 ```text
 <type>[(<scope>)]: <description>
@@ -52,17 +55,11 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 | `chore`    | Lint, formatter, and editor configs, and anything else       |
 | `revert`   | A revert of an earlier commit                                |
 
-In the build script, `fix`, `perf`, and `refactor` take precedence over `build`. Build configs are `rust-toolchain.toml` and `.cargo/`. Lint and formatter configs are `clippy.toml`, `tombi.toml`, and `.oxfmtrc.json`.
+For build script changes, prefer `fix`, `perf` or `refactor` when they describe the change more precisely than `build`.
 
 ### Scopes
 
-| Scope       | Covers                                                        |
-| ----------- | ------------------------------------------------------------- |
-| `cpsat`     | `crates/cpsat`                                                |
-| `cpsat-sys` | `crates/cpsat-sys`, including the C++ bridge and build script |
-| none        | Both crates at once, or only repository files                 |
-
-The scope follows the crate a change touches, whatever its type. Repository files include `docs/`, the README, the justfile, and the workspace `Cargo.toml`. Write `ci` commits without a scope, as `ci: <description>`.
+Use `cpsat` or `cpsat-sys` when a change affects one crate. Omit the scope for changes to both crates, repository files and CI.
 
 ### Breaking changes
 
@@ -73,7 +70,7 @@ Until the first crates.io release, change interfaces in place and leave out `!` 
 ```text
 feat(cpsat): add the circuit constraint
 build(cpsat-sys): choose OR-Tools by features
-docs: link the docs with absolute URLs
+docs: explain how to deploy the solver
 ```
 
 ## Branches
