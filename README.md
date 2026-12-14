@@ -1,98 +1,99 @@
 # cpsat
 
-Rust binding for the Google OR-Tools CP-SAT solver.
+Rust bindings for the Google OR-Tools CP-SAT solver.
 
-`CpModel` builds a model with typed variables, linear expressions, and constraints, like Python's `CpModel`. It stores the model as a [Buffa](https://github.com/anthropics/buffa)-generated `CpModelProto`, and parameters and responses are Buffa types too, so every schema field is available. `cargo build` downloads the official OR-Tools release and compiles a small C++ bridge.
+If you use Python's `CpModel`, the [Python API comparison] maps its methods to Rust and explains where their behavior differs.
 
 ## Installation
 
-```toml
-[dependencies]
-cpsat = { git = "https://github.com/Stanley5249/cpsat" }
+Install [Rust](https://rustup.rs/), `curl`, `tar` and a C++ compiler. The workspace [Cargo.toml](https://github.com/Stanley5249/cpsat/blob/main/Cargo.toml) lists the minimum Rust version under `rust-version`. The default build downloads the official OR-Tools binaries and compiles a small C++ bridge.
+
+| Target                                              | Compiler        |
+| --------------------------------------------------- | --------------- |
+| `x86_64-pc-windows-msvc`                            | MSVC 2022       |
+| `x86_64-unknown-linux-gnu` with glibc 2.28 or later | GCC 11 or later |
+
+```sh
+cargo add --git https://github.com/Stanley5249/cpsat cpsat
 ```
 
-Supported targets are `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` on glibc 2.28 or newer, which CI tests on Windows, AlmaLinux 8, and Ubuntu 26.04. Building needs Rust at the `rust-version` in `Cargo.toml` or newer, a C++ compiler (MSVC 2022 or GCC 11 or newer), `curl`, and `tar`, plus CMake for the `build-libortools` feature.
+## Solve a model
 
-## Usage
+Choose three integers between 0 and 2. The first two must differ. Maximize `x + 2y + 3z`. Save this program as `src/main.rs`.
 
-```rust no_run
-use std::ops::ControlFlow;
-
+```rust,no_run
 use cpsat::prelude::*;
 use cpsat::proto::SatParameters;
 
 // From `solve_and_print_intermediate_solutions_sample_sat.py`.
 fn main() -> cpsat::Result<()> {
     let mut model = CpModel::new();
-    let x = model.new_var((0..=2).with_name("x"));
-    let y = model.new_var((0..=2).with_name("y"));
-    let z = model.new_var((0..=2).with_name("z"));
+    let [x, y, z] = std::array::from_fn(|_| model.new_var(0..=2));
     model.add(x.ne(y));
     model.maximize(x + 2 * y + 3 * z);
 
     let response = model.solve(&SatParameters::default())?;
-    if let Some(solution) = response.solution() {
-        println!("{}: x = {}", response.status(), solution.value(x));
-    }
-
-    let stop = StopHandle::new();
-    let response = CpSolver::new(&SatParameters::default().with_num_workers(8))
-        .add_solution_callback(&mut |response| {
-            println!("objective {}", response.objective_value);
-            ControlFlow::Continue(())
-        })
-        .with_stop_handle(&stop)
-        .solve(&model)?;
     println!("{}", response.status());
+    if let Some(solution) = response.solution() {
+        let values = [x, y, z].map(|var| solution.value(var));
+        println!("{values:?}, objective {}", response.objective_value);
+    }
     Ok(())
 }
 ```
 
-`crates/cpsat/tests/e2e/samples.rs` ports the official OR-Tools samples, and `docs/parity.md` maps each Python method to its Rust counterpart. `CpModel::proto_mut` reaches any schema field that the modeling API does not cover.
+Run `cargo run` to see the optimum.
 
-## Configuration
+```text
+OPTIMAL
+[1, 2, 2], objective 11
+```
 
-These features choose where OR-Tools comes from, and `crates/cpsat-sys/build/artifacts.rs` pins its version:
+A successful call to `solve` can still report an infeasible model. `response.solution()` returns `Some` only for `OPTIMAL` or `FEASIBLE`. Use variables from the model you solved because each variable identifies a slot in that model.
 
-- `download-libortools` (default): download the official release
-- `build-libortools`: build OR-Tools from source with CMake, which wins over `download-libortools`
+## Follow the search
 
-These features choose the message formats:
+Use `CpSolver` when you need callbacks or cancellation. This function prints each new solution and limits the search to ten seconds.
 
-- `text` (default): Protobuf text format through `buffa::text`
-- `views` (default): required, because solution callbacks read views
-- `json`: Proto3 JSON through serde
+```rust,no_run
+use std::ops::ControlFlow;
 
-The build script reads these environment variables:
+use cpsat::prelude::*;
+use cpsat::proto::{CpSolverResponse, SatParameters};
 
-- `ORTOOLS_ROOT`: an existing OR-Tools install, which wins over both features
-- `CPSAT_CACHE_DIR`: Download and build cache, by default `%LOCALAPPDATA%\cpsat`, or `$XDG_CACHE_HOME/cpsat` then `~/.cache/cpsat`
+// From `solve_and_print_intermediate_solutions_sample_sat.py`.
+fn solve_with_progress(model: &CpModel) -> cpsat::Result<CpSolverResponse> {
+    let parameters = SatParameters::default().with_max_time_in_seconds(10.0);
+    CpSolver::new(&parameters)
+        .add_solution_callback(&mut |response| {
+            println!("objective {}", response.objective_value);
+            ControlFlow::Continue(())
+        })
+        .solve(model)
+}
+```
 
-`docs/build.md` covers the mode order, offline builds, linking, and how to ship the OR-Tools runtime libraries beside your executable.
+To cancel from another thread, pass a `StopHandle` to `with_stop_handle` and call `stop()` on a clone. A stopped handle also stops future solves that use it.
 
-## Requirements
+## Model data
 
-For development, also install:
+`CpModel::proto_mut` gives you access to the underlying `CpModelProto` for fields the modeling API does not cover. [Buffa] generates the model, parameter and response types. Unset optional parameters read as `None` in Rust. See [Protobuf defaults] for how OR-Tools interprets them.
 
-- [just](https://github.com/casey/just), and on Windows [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) for its recipes
-- [Bun](https://bun.sh/) for `bunx oxfmt`
-- [Buf](https://buf.build/docs/cli/installation/), only for `just gen-proto` and `just check-proto`
-- [uv](https://docs.astral.sh/uv/) for `uvx tombi`, and for `just gen-fixtures`, which regenerates the Python models in `crates/cpsat/tests/e2e/fixtures`
+The default features include `text` for Protobuf text format and `views` for callbacks. Keep `views` enabled even when you disable default features. Enable `json` for Proto3 JSON through Serde.
 
-## Commands
+## Build and deployment
 
-Run `just` to list the recipes. The contributing guide says which to run before a commit.
+Set `ORTOOLS_ROOT` to the absolute path of an existing OR-Tools installation to use it instead of downloading binaries. To build from source, install CMake and enable `build-libortools`. The default `download-libortools` feature takes effect when neither option applies.
 
-## Documents
+When you deploy an executable, copy the OR-Tools shared libraries and license notices alongside it. The [build guide] covers offline builds, linking and deployment.
 
-- [Contributing](https://github.com/Stanley5249/cpsat/blob/main/CONTRIBUTING.md)
-- [Design](https://github.com/Stanley5249/cpsat/blob/main/docs/design.md)
-- [Build and deployment](https://github.com/Stanley5249/cpsat/blob/main/docs/build.md)
-- [Maintenance](https://github.com/Stanley5249/cpsat/blob/main/docs/maintenance.md)
-- [Conventions](https://github.com/Stanley5249/cpsat/blob/main/docs/conventions.md)
-- [Roadmap](https://github.com/Stanley5249/cpsat/blob/main/docs/roadmap.md)
-- [Python parity](https://github.com/Stanley5249/cpsat/blob/main/docs/parity.md)
-- [Proto2 defaults in Buffa](https://github.com/Stanley5249/cpsat/blob/main/docs/buffa-proto2-defaults.md)
+See [Contributing] to set up a development environment and run the tests.
+
+[Python API comparison]: https://github.com/Stanley5249/cpsat/blob/main/docs/parity.md
+[Buffa]: https://github.com/anthropics/buffa
+[Protobuf defaults]: https://github.com/Stanley5249/cpsat/blob/main/docs/buffa-proto2-defaults.md
+[build guide]: https://github.com/Stanley5249/cpsat/blob/main/docs/build.md
+[Contributing]: https://github.com/Stanley5249/cpsat/blob/main/CONTRIBUTING.md
 
 ## License
 

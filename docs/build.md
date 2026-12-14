@@ -1,6 +1,6 @@
 # Build and deployment
 
-How `cpsat-sys` acquires OR-Tools, links it, and how to ship the result. The README lists the features and environment variables.
+By default, `cpsat-sys` downloads OR-Tools and links it to your executable. You can also use an existing installation or build from source.
 
 ## Acquisition
 
@@ -16,9 +16,11 @@ feature download-libortools? --yes--> download the official release (default)
 error
 ```
 
-`ORTOOLS_ROOT` is an environment variable because a path is machine-specific and cannot live in `Cargo.toml`. It means what `ortools_ROOT` means to CMake's `find_package`: the install prefix that holds `include` and `lib`. Windows ignores case in variable names, so there the two are one variable with one meaning.
+Set `ORTOOLS_ROOT` to the absolute path of the installation directory containing `include` and `lib`. CMake calls this directory `ortools_ROOT` when you use `find_package`. Windows ignores case in variable names, so there the two are one variable with one meaning.
 
 ## Offline builds
+
+Set `CPSAT_CACHE_DIR` to an absolute path to share downloads and builds. The default is `%LOCALAPPDATA%\cpsat` on Windows. On Linux the build script uses `$XDG_CACHE_HOME/cpsat` or falls back to `~/.cache/cpsat` if `XDG_CACHE_HOME` is unset.
 
 OR-Tools cannot be vendored inside the crate, as `openssl-src` or `rusqlite`'s `bundled` do. The source archive exceeds the 10 MB crates.io limit, and its CMake build fetches Abseil, Protobuf, and other dependencies during configure. The pinned URL and SHA-256 in `crates/cpsat-sys/build/artifacts.rs` stand in for a vendored copy.
 
@@ -27,7 +29,7 @@ To build without network, do one of these:
 - Extract the official archive for the target, and set `ORTOOLS_ROOT` to the directory inside it that holds `include` and `lib`.
 - Copy a filled `CPSAT_CACHE_DIR` from a machine with network.
 
-Deleting `CPSAT_CACHE_DIR` makes the next build download and extract again. `ORTOOLS_ROOT` and `CPSAT_CACHE_DIR` must be absolute. `cargo run` and `cargo test` find the OR-Tools shared libraries while Cargo's `build.build-dir` stays inside the target directory, which is the default. The `cpsat-sys` build script explains why.
+Deleting `CPSAT_CACHE_DIR` makes the next build download and extract again. `cargo run` and `cargo test` find the OR-Tools shared libraries while Cargo's `build.build-dir` stays inside the target directory, which is the default. The `cpsat-sys` build script explains why.
 
 ## Linking
 

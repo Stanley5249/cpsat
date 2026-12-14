@@ -361,5 +361,5 @@ These items have no Python counterpart. Most replace Python's runtime dispatch o
 - An OR-Tools `CHECK` failure aborts the process, as in Python.
 - Python rejects some arguments while it builds a constraint. Rust types reject some of them, such as a product of two variables, and the OR-Tools validator reports the rest, such as an empty arc list, at `validate` or as `MODEL_INVALID`.
 - A stopped `StopHandle` stays stopped, so it also stops later solves, where Python's `stop_search` stops only the running solve. A new handle per solve gives Python's behavior.
-- A handle does not know its model. A handle from another model reads the wrong variable, or `None` from a response and a panic from `model[handle]` when it is out of range.
+- A handle stores an index. A handle from another model can select the wrong variable. If the index is out of range, both `solution.value(handle)` and `model[handle]` panic.
 - A list that mixes variables and expressions needs `.into()` on its elements, such as `[x.into(), y + 1]`, because a Rust array has one element type.

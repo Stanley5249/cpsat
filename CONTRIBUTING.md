@@ -1,16 +1,26 @@
 # Contributing
 
-The README lists the tools to install, and `just` lists the recipes.
+## Prerequisites
+
+Start with the [build requirements](README.md#installation). Install [just](https://just.systems/man/en/packages.html), [Bun](https://bun.sh/docs/installation) for Oxfmt and [uv](https://docs.astral.sh/uv/getting-started/installation/) for Tombi and Python fixtures.
+
+Run `just` to list the recipes. Use `just fmt` to format changes, `just check` before a commit and `just ci` before a push or pull request.
 
 ## Changes
 
-- Open an issue before adding public API or changing a decision in `docs/design.md`, so the design is agreed before the code.
-- Follow the rules in `docs/design.md` for public API, and `docs/conventions.md` for doc comments, examples, and tests.
-- Change the generated code in `crates/cpsat/src/proto` through `just gen-proto`, and edit the `.proto` files only when bumping OR-Tools.
+- Open an issue before adding public API or changing a [design decision](docs/design.md).
+- Follow the [conventions](docs/conventions.md) for documentation, examples and tests. Update the [Python API comparison](docs/parity.md) when a mirrored method changes.
+- Follow the [maintenance guide](docs/maintenance.md) when upgrading OR-Tools, upgrading Buffa or adding a target. Only change vendored `.proto` files when upgrading OR-Tools.
 
-## Before a commit
+## Generated files
 
-Run `just check` before a commit, and `just ci` before a push or a pull request. After changing the protos or the fixtures, also run `just check-proto` or `just check-fixtures`.
+Edit the source and regenerate the output with the matching recipe. Stage the changes, then run the corresponding check separately from `just ci`. Each check regenerates the files and compares them with the Git index.
+
+| Source           | Regenerate          | Verify                | Extra tools                                                                            |
+| ---------------- | ------------------- | --------------------- | -------------------------------------------------------------------------------------- |
+| Protobuf schemas | `just gen-proto`    | `just check-proto`    | [Buf](https://buf.build/docs/cli/installation/)                                        |
+| C bridge header  | `just gen-bindings` | `just check-bindings` | [bindgen-cli and libclang](https://rust-lang.github.io/rust-bindgen/requirements.html) |
+| Python models    | `just gen-fixtures` | `just check-fixtures` | uv                                                                                     |
 
 ## Commits
 
