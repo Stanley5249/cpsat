@@ -6,12 +6,12 @@ If you use Python's `CpModel`, the [Python API comparison] maps its methods to R
 
 ## Installation
 
-Install [Rust](https://rustup.rs/) and a C++ compiler for your target. The build also runs `curl` and `tar`, which Windows 10 and most Linux distributions include. Check `rust-version` in the workspace [`Cargo.toml`][manifest] for the minimum Rust version.
+The build needs a C++ compiler for your target. The workspace [`Cargo.toml`][manifest] sets the minimum Rust version.
 
-| Target                                              | Compiler               |
-| --------------------------------------------------- | ---------------------- |
-| `x86_64-pc-windows-msvc`                            | [MSVC 2022][msvc]      |
-| `x86_64-unknown-linux-gnu` with glibc 2.28 or later | [GCC 11 or later][gcc] |
+| Target                                              | Compiler        |
+| --------------------------------------------------- | --------------- |
+| `x86_64-pc-windows-msvc`                            | MSVC 2022       |
+| `x86_64-unknown-linux-gnu` with glibc 2.28 or later | GCC 11 or later |
 
 ```sh
 cargo add --git https://github.com/Stanley5249/cpsat cpsat
@@ -96,8 +96,6 @@ When you deploy an executable, copy the OR-Tools shared libraries and license no
 - [Contributing]
 
 [manifest]: https://github.com/Stanley5249/cpsat/blob/main/Cargo.toml
-[msvc]: https://learn.microsoft.com/en-us/cpp/build/vscpp-step-0-installation?view=msvc-170
-[gcc]: https://gcc.gnu.org/install/binaries.html
 [Python API comparison]: https://github.com/Stanley5249/cpsat/blob/main/docs/parity.md
 [Protobuf defaults]: https://github.com/Stanley5249/cpsat/blob/main/docs/buffa-proto2-defaults.md
 [Build and deployment]: https://github.com/Stanley5249/cpsat/blob/main/docs/build.md
