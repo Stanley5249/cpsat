@@ -84,10 +84,11 @@ impl AddConstraint for ConstraintProto {
 
 /// A CP-SAT model, which owns its `CpModelProto` and hands out typed handles.
 ///
-/// The model only appends variables and constraints, so a handle stays valid
-/// unless the caller removes entries through [`proto_mut`](Self::proto_mut).
-/// Indexing with a handle returns its Protobuf message and panics like a
-/// slice when the model lacks the handle.
+/// A handle stores only an index. Use it with the model that created it.
+/// Another model can have a different variable or constraint at the same
+/// index. [`validate`](Self::validate) cannot detect that mix-up.
+/// Indexing panics if the row is absent or an interval handle points to
+/// another kind of constraint.
 ///
 /// ```
 /// use cpsat::prelude::*;
@@ -118,7 +119,8 @@ impl CpModel {
     }
 
     /// The model's message, for anything the high-level API does not cover.
-    /// Removing variables or constraints here invalidates their handles.
+    /// Removing, replacing or reordering rows can invalidate existing handles.
+    /// Changing a Boolean variable's domain can invalidate its literals.
     #[doc(alias("MutableProto"))]
     pub fn proto_mut(&mut self) -> &mut CpModelProto {
         &mut self.0

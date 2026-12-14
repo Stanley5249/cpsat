@@ -8,6 +8,8 @@
 use std::ops::Not;
 
 /// An integer variable, an index into `CpModelProto::variables`.
+///
+/// Use this handle only with the [`CpModel`](crate::prelude::CpModel) that created it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IntVar(pub(crate) i32);
 
@@ -23,6 +25,8 @@ impl IntVar {
 ///
 /// The schema writes the negation of variable `i` as `-i - 1`, which is what
 /// [`index`](Self::index) returns for a negated literal.
+///
+/// Use this handle only with the [`CpModel`](crate::prelude::CpModel) that created it.
 #[doc(alias("Literal"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BoolVar(pub(crate) i32);
@@ -62,6 +66,8 @@ impl Not for BoolVar {
 
 /// An interval, an index into `CpModelProto::constraints`, because the schema
 /// stores an interval as a constraint.
+///
+/// Use this handle only with the [`CpModel`](crate::prelude::CpModel) that created it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IntervalVar(pub(crate) i32);
 
