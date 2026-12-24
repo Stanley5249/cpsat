@@ -147,17 +147,21 @@ jobs:
         with:
           key: ${{ matrix.name }}
       - run: cargo test --locked --workspace --features cpsat/json
+      # Cargo adds library paths, so only a direct run shows a missing DLL.
+      - name: Run without Cargo on Windows
+        if: runner.os == 'Windows'
+        run: target/debug/examples/solve.exe
       # Copies the runtime directory beside the executable, as docs/build.md
       # describes, and runs it without Cargo's library path.
       - name: Run from a directory with only the runtime beside it
-        shell: bash
+        if: runner.os == 'Linux'
         run: |
           # Match both the legacy and the Cargo 1.100 build-dir layouts.
           runtime=$(find target/debug/build -type d -name runtime -path '*cpsat-sys*/out/*' | head -n 1)
           test -d "$runtime/licenses"
           mkdir ship
           cp -a "$runtime"/. ship/
-          cp target/debug/examples/solve$([ "$RUNNER_OS" = Windows ] && echo .exe) ship/
+          cp target/debug/examples/solve ship/
           cd ship && ./solve
       - name: ORTOOLS_ROOT links the extracted archive
         if: matrix.name == 'ubuntu-26.04'

@@ -1,6 +1,7 @@
 name: source
 
 # A full OR-Tools build takes about an hour, so it runs only on demand.
+# docs/maintenance.md explains how to release the Windows archive it packs.
 on:
   workflow_dispatch:
 
@@ -13,7 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        # Static libraries need a linker at least as new as their compiler, so
+        # this image sets the oldest MSVC that can link the Windows archive.
+        os: [windows-2022, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     steps:
@@ -23,3 +26,24 @@ jobs:
           path: .cpsat-cache
           key: ortools-source-${{ runner.os }}-${{ hashFiles('crates/cpsat-sys/build/**') }}
       - run: cargo test --locked --workspace --features cpsat/json,cpsat/build-libortools
+      - name: Pack the Windows archive
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          name=ortools-x86_64-pc-windows-msvc
+          cd .cpsat-cache/source/*/
+          mkdir "$name"
+          cp -r install/include install/lib install/share "$name"
+          for source in build/_deps/*-src; do
+            notices="$name/share/licenses/$(basename "$source" -src)"
+            mkdir -p "$notices"
+            find "$source" -maxdepth 1 \( -name 'LICENSE*' -o -name 'COPYING*' \) -exec cp {} "$notices" \;
+          done
+          # The Windows tar writes xz, and Git Bash puts its own first on PATH.
+          "$SYSTEMROOT/System32/tar.exe" -cJf "$GITHUB_WORKSPACE/$name.tar.xz" "$name"
+          cd "$GITHUB_WORKSPACE" && sha256sum "$name.tar.xz"
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: ortools-x86_64-pc-windows-msvc
+          path: ortools-x86_64-pc-windows-msvc.tar.xz

@@ -5,17 +5,20 @@
 //! downloads the release. Features are additive, so the explicit choice wins
 //! over the default.
 //!
-//! The shared libraries are linked or copied under `OUT_DIR`, because Cargo
-//! puts native search paths inside the target directory on `PATH` or
-//! `LD_LIBRARY_PATH` for `cargo run` and `cargo test`. Cargo skips paths
-//! outside it, so this fails when `build.build-dir` leaves the target
-//! directory.
+//! Windows links OR-Tools statically, so an executable runs without DLLs.
+//!
+//! Linux links the shared libraries of the official release. They are linked
+//! or copied under `OUT_DIR`, because Cargo puts native search paths inside the
+//! target directory on `LD_LIBRARY_PATH` for `cargo run` and `cargo test`.
+//! Cargo skips paths outside it, so this fails when `build.build-dir` leaves
+//! the target directory.
 
 mod artifacts;
 mod fetch;
 mod source;
 
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -96,23 +99,30 @@ fn main() -> Result<()> {
     println!("cargo::rerun-if-changed={}", targets.display());
     let targets = fs::read_to_string(&targets)
         .with_context(|| format!("failed to read {}", targets.display()))?;
-    // A static install needs its archives linked in dependency order, which
-    // `link` does not do yet.
+    let linkage = match toolchain {
+        Toolchain::Msvc => "STATIC",
+        Toolchain::Gnu => "SHARED",
+    };
     ensure!(
-        !targets.contains("add_library(ortools::ortools STATIC IMPORTED"),
-        "{} is a static OR-Tools install; static linking is not supported yet",
+        targets.contains(&format!("add_library(ortools::ortools {linkage} IMPORTED")),
+        "{} is not a {linkage} OR-Tools install, which {target} needs",
         root.display()
     );
 
-    let runtime = out.join("runtime");
-    place_runtime(&root, &lib, &runtime, &toolchain)?;
     compile_bridge(&root, &targets, &toolchain)?;
-    link(&lib, &runtime, &toolchain)?;
+    match toolchain {
+        Toolchain::Msvc => link_static(&lib)?,
+        Toolchain::Gnu => {
+            let runtime = out.join("runtime");
+            place_runtime(&root, &lib, &runtime)?;
+            link_shared(&lib, &runtime)?;
+            println!("cargo::metadata=runtime={}", runtime.display());
+        }
+    }
 
-    // Dependents read these as DEP_ORTOOLS_ROOT and DEP_ORTOOLS_RUNTIME, for
-    // example to copy the runtime libraries next to a shipped executable.
+    // Dependents read the metadata as DEP_ORTOOLS_ROOT and DEP_ORTOOLS_RUNTIME,
+    // for example to ship the license notices and the shared libraries.
     println!("cargo::metadata=root={}", root.display());
-    println!("cargo::metadata=runtime={}", runtime.display());
     Ok(())
 }
 
@@ -153,23 +163,15 @@ fn toolchain(target: &str) -> Result<Toolchain> {
     }
 }
 
-fn place_runtime(root: &Path, lib: &Path, runtime: &Path, toolchain: &Toolchain) -> Result<()> {
+fn place_runtime(root: &Path, lib: &Path, runtime: &Path) -> Result<()> {
     if runtime.exists() {
         fs::remove_dir_all(runtime)?;
     }
     fs::create_dir_all(runtime)?;
-    let (dir, wanted): (_, fn(&str) -> bool) = match toolchain {
-        Toolchain::Msvc => (root.join("bin"), |name| {
-            Path::new(name)
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("dll"))
-        }),
-        Toolchain::Gnu => (lib.to_owned(), |name| name.contains(".so")),
-    };
-    for entry in fs::read_dir(&dir).with_context(|| format!("failed to read {}", dir.display()))? {
+    for entry in fs::read_dir(lib).with_context(|| format!("failed to read {}", lib.display()))? {
         let entry = entry?;
         let name = entry.file_name();
-        if name.to_str().is_some_and(wanted) {
+        if name.to_str().is_some_and(|name| name.contains(".so")) {
             place(&entry.path(), &runtime.join(&name))?;
         }
     }
@@ -229,17 +231,14 @@ fn compile_bridge(root: &Path, targets: &str, toolchain: &Toolchain) -> Result<(
             None => build.define(&define, None),
         };
     }
-    // The rest mirror the exported compile options and the Protobuf and Abseil
-    // DLL definitions, which the bridge needs to import their symbols.
+    // The rest mirror the exported compile options.
     match toolchain {
         Toolchain::Msvc => {
             build
                 .std("c++20")
                 .flags(["/Zc:preprocessor", "/Zc:__cplusplus", "/bigobj", "/utf-8"])
                 .define("NOMINMAX", None)
-                .define("WIN32_LEAN_AND_MEAN", "1")
-                .define("PROTOBUF_USE_DLLS", None)
-                .define("ABSL_CONSUME_DLL", None);
+                .define("WIN32_LEAN_AND_MEAN", "1");
         }
         Toolchain::Gnu => {
             build.std("c++17").flag("-fwrapv");
@@ -275,33 +274,41 @@ fn exported_definitions(targets: &str) -> Result<Vec<String>> {
         .collect())
 }
 
-fn link(lib: &Path, runtime: &Path, toolchain: &Toolchain) -> Result<()> {
-    println!("cargo::rustc-link-search=native={}", runtime.display());
-    match toolchain {
-        Toolchain::Msvc => {
-            println!("cargo::rustc-link-search=native={}", lib.display());
-            for lib in ["ortools", "libprotobuf", "abseil_dll"] {
-                println!("cargo::rustc-link-lib=dylib={lib}");
-            }
+/// Links every archive of the install, because the linker takes only the
+/// objects it needs. `-bundle` keeps a copy of them out of each `rlib`.
+fn link_static(lib: &Path) -> Result<()> {
+    println!("cargo::rustc-link-search=native={}", lib.display());
+    for entry in fs::read_dir(lib)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|extension| extension == "lib")
+            && let Some(name) = path.file_stem().and_then(OsStr::to_str)
+        {
+            println!("cargo::rustc-link-lib=static:-bundle={name}");
         }
-        Toolchain::Gnu => {
-            // The bridge calls Protobuf and Abseil directly, and GNU ld rejects
-            // symbols that resolve only through another shared library. rustc
-            // links with --as-needed, so unused libraries are dropped.
-            println!("cargo::rustc-link-lib=dylib=ortools");
-            for entry in fs::read_dir(lib)? {
-                let name = entry?.file_name();
-                let Some(lib) = name
-                    .to_str()
-                    .and_then(|name| name.strip_prefix("lib"))
-                    .and_then(|name| name.strip_suffix(".so"))
-                else {
-                    continue;
-                };
-                if lib == "protobuf" || lib.starts_with("absl_") || lib.starts_with("utf8_") {
-                    println!("cargo::rustc-link-lib=dylib={lib}");
-                }
-            }
+    }
+    for system in ["advapi32", "bcrypt", "dbghelp", "psapi", "ws2_32"] {
+        println!("cargo::rustc-link-lib=dylib={system}");
+    }
+    Ok(())
+}
+
+fn link_shared(lib: &Path, runtime: &Path) -> Result<()> {
+    println!("cargo::rustc-link-search=native={}", runtime.display());
+    // The bridge calls Protobuf and Abseil directly, and GNU ld rejects
+    // symbols that resolve only through another shared library. rustc links
+    // with --as-needed, so unused libraries are dropped.
+    println!("cargo::rustc-link-lib=dylib=ortools");
+    for entry in fs::read_dir(lib)? {
+        let name = entry?.file_name();
+        let Some(lib) = name
+            .to_str()
+            .and_then(|name| name.strip_prefix("lib"))
+            .and_then(|name| name.strip_suffix(".so"))
+        else {
+            continue;
+        };
+        if lib == "protobuf" || lib.starts_with("absl_") || lib.starts_with("utf8_") {
+            println!("cargo::rustc-link-lib=dylib={lib}");
         }
     }
     Ok(())

@@ -16,6 +16,7 @@ use crate::fetch;
 /// `ortools::math_opt_proto` and fails to generate without it. The install
 /// directories are fixed because `GNUInstallDirs` may pick `lib64`.
 const OPTIONS: &[&str] = &[
+    "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_INSTALL_LIBDIR=lib",
     "-DCMAKE_INSTALL_BINDIR=bin",
     "-DBUILD_DEPS=ON",
@@ -27,6 +28,9 @@ const OPTIONS: &[&str] = &[
     "-DUSE_HIGHS=OFF",
     "-DUSE_COINOR=OFF",
 ];
+
+/// A CMake file that makes OR-Tools and its dependencies static.
+const STATIC: &str = include_str!("static.cmake");
 
 /// The variables that choose CMake's compiler, flags, and generator, which an
 /// installation built under other values may not be ABI compatible with.
@@ -54,7 +58,12 @@ pub fn build(cache: &Path, target: &str) -> Result<PathBuf> {
         key.update(part);
         key.update([0]);
     };
-    for part in [artifacts::SOURCE.sha256, target].iter().chain(OPTIONS) {
+    let windows = target.ends_with("-windows-msvc");
+    let hook = if windows { STATIC } else { "" };
+    for part in [artifacts::SOURCE.sha256, target, hook]
+        .iter()
+        .chain(OPTIONS)
+    {
         feed(part.as_bytes());
     }
     // Only set variables enter the key, so the default environment keeps the
@@ -73,15 +82,22 @@ pub fn build(cache: &Path, target: &str) -> Result<PathBuf> {
     let jobs = jobs();
     fetch::once(&dir, || {
         let build = dir.join("build");
-        fetch::run(
-            cmake(jobs)
-                .arg("-S")
-                .arg(&source)
-                .arg("-B")
-                .arg(&build)
-                .args(OPTIONS)
-                .arg(format!("-DCMAKE_INSTALL_PREFIX={}", install.display())),
-        )?;
+        let mut configure = cmake(jobs);
+        configure
+            .arg("-S")
+            .arg(&source)
+            .arg("-B")
+            .arg(&build)
+            .args(OPTIONS)
+            .arg(format!("-DCMAKE_INSTALL_PREFIX={}", install.display()));
+        if windows {
+            let hook = env::current_dir()?.join("build").join("static.cmake");
+            configure.arg(format!(
+                "-DCMAKE_PROJECT_INCLUDE_BEFORE={}",
+                hook.display().to_string().replace('\\', "/")
+            ));
+        }
+        fetch::run(&mut configure)?;
         // Multi-config generators such as Visual Studio need --config.
         fetch::run(
             cmake(jobs)

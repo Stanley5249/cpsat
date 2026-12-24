@@ -1,6 +1,6 @@
 # Build and deployment
 
-By default, `cpsat-sys` downloads OR-Tools and links it to your executable. You can also use an existing installation or build from source.
+By default, `cpsat-sys` downloads OR-Tools and links it to your executable, statically on Windows and dynamically on Linux. You can also use an existing installation or build from source.
 
 ## Acquisition
 
@@ -11,7 +11,7 @@ ORTOOLS_ROOT set?            --yes--> link that install
         | no
 feature build-libortools?    --yes--> build from source with CMake
         | no
-feature download-libortools? --yes--> download the official release (default)
+feature download-libortools? --yes--> download the pinned archive (default)
         | no
 error
 ```
@@ -26,30 +26,28 @@ OR-Tools cannot be vendored inside the crate, as `openssl-src` or `rusqlite`'s `
 
 To build without network, do one of these:
 
-- Extract the official archive for the target, and set `ORTOOLS_ROOT` to the directory inside it that holds `include` and `lib`.
+- Extract the archive that `artifacts.rs` pins for the target, and set `ORTOOLS_ROOT` to the directory inside it that holds `include` and `lib`.
 - Copy a filled `CPSAT_CACHE_DIR` from a machine with network.
 
-Deleting `CPSAT_CACHE_DIR` makes the next build download and extract again. `cargo run` and `cargo test` find the OR-Tools shared libraries while Cargo's `build.build-dir` stays inside the target directory, which is the default. The `cpsat-sys` build script explains why.
+Deleting `CPSAT_CACHE_DIR` makes the next build download and extract again. On Linux, `cargo run` and `cargo test` find the OR-Tools shared libraries while Cargo's `build.build-dir` stays inside the target directory, which is the default. The `cpsat-sys` build script explains why.
 
 ## Linking
 
-`cpsat-sys` links OR-Tools dynamically. The official archives hold only shared libraries, and the build script rejects an install whose `ortoolsTargets.cmake` declares a static `ortools::ortools`.
+Windows has no equivalent of an rpath, so an executable with OR-Tools DLLs starts only through Cargo or with the DLLs beside it. Otherwise, Windows shows a blocking dialog. `cpsat-sys` avoids this by linking OR-Tools statically there.
 
-Static linking is planned for `build-libortools`, through a `static` feature that passes `-DBUILD_SHARED_LIBS=OFF`. The ship-one-file benefit costs this:
+OR-Tools publishes only shared libraries, so the Windows archive comes from this repository's `source` workflow. Your linker must be at least as new as the compiler that built the archive, which is the latest MSVC 2022. Another crate that links Protobuf or Abseil statically into the same executable causes duplicate symbols.
 
-- `link` must emit the static archives in dependency order, read from `INTERFACE_LINK_LIBRARIES`, because GNU ld resolves `.a` files in order.
-- A source build takes about an hour, and on Linux it raises the glibc and libstdc++ floor to the build machine's, while the AlmaLinux 8 archive needs only glibc 2.28.
-- Another crate that links Protobuf or Abseil statically into the same binary causes duplicate symbols.
+Linux keeps the official shared libraries, because they need only glibc 2.28 and an rpath finds them.
 
-Loading OR-Tools at run time, as `ort`'s `load-dynamic` does, would need the C++ bridge itself to become a loaded library, so it is out of scope.
+The build script rejects an `ORTOOLS_ROOT` with the other kind of library.
 
 ## Deployment
 
-A shipped executable needs the OR-Tools shared libraries beside it. Copy the contents of the runtime directory next to the executable. Before you copy them, start the program with `cargo run`, `cargo test` or `cargo nextest run`, which put the libraries on `PATH`. On Windows, starting `target/debug/<name>.exe` directly shows a blocking dialog for each missing DLL. The directory also holds `licenses`, the notices that OR-Tools and its bundled libraries require you to ship with them.
+A Windows executable needs only the license notices, which are in `share` under the OR-Tools directory. Your own build script can read that directory from `DEP_ORTOOLS_ROOT`.
 
-The runtime directory is the `runtime` folder in the `cpsat-sys` build output. To find it from your own build script, add `cpsat-sys` as a direct dependency and read `DEP_ORTOOLS_RUNTIME`, because Cargo passes it only to packages that depend on `cpsat-sys` directly.
+A Linux executable also needs the shared libraries. Copy the contents of the `runtime` folder in the `cpsat-sys` build output next to it, which include the notices. Your own build script can read that folder from `DEP_ORTOOLS_RUNTIME`. Cargo passes both variables only to packages that depend on `cpsat-sys` directly.
 
-Windows finds DLLs in the executable's directory. Linux needs an `$ORIGIN` rpath, which a library cannot set for your binary, so add it to `.cargo/config.toml`:
+The executable needs an `$ORIGIN` rpath, which a library cannot set for your binary, so add it to `.cargo/config.toml`:
 
 ```toml
 [target.x86_64-unknown-linux-gnu]
