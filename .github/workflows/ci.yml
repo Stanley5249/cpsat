@@ -119,8 +119,8 @@ jobs:
             setup: |
               apt-get update
               apt-get install -y --no-install-recommends build-essential ca-certificates curl git
-          # The oldest: the OR-Tools archive targets AlmaLinux 8 (glibc 2.28),
-          # and GCC 11 is the oldest compiler the README supports.
+          # The oldest: the source workflow builds the OR-Tools archive here,
+          # with glibc 2.28 and GCC 11.
           - name: almalinux-8
             os: ubuntu-24.04
             container: almalinux:8
@@ -147,18 +147,8 @@ jobs:
         with:
           key: ${{ matrix.name }}
       - run: cargo test --locked --workspace --features cpsat/json
-      # Copies the runtime directory beside the executable, as docs/build.md
-      # describes, and runs it without Cargo's library path.
-      - name: Run from a directory with only the runtime beside it
-        shell: bash
-        run: |
-          # Match both the legacy and the Cargo 1.100 build-dir layouts.
-          runtime=$(find target/debug/build -type d -name runtime -path '*cpsat-sys*/out/*' | head -n 1)
-          test -d "$runtime/licenses"
-          mkdir ship
-          cp -a "$runtime"/. ship/
-          cp target/debug/examples/solve$([ "$RUNNER_OS" = Windows ] && echo .exe) ship/
-          cd ship && ./solve
+      # Cargo adds library paths, so only a direct run shows a missing library.
+      - run: target/debug/examples/solve
       - name: ORTOOLS_ROOT links the extracted archive
         if: matrix.name == 'ubuntu-26.04'
         shell: bash

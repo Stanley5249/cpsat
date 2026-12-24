@@ -17,7 +17,7 @@ The build needs a C++ compiler for your target. The workspace [`Cargo.toml`][man
 cargo add --git https://github.com/Stanley5249/cpsat cpsat
 ```
 
-The default build downloads the official OR-Tools binaries and compiles a small C++ bridge.
+The default build downloads OR-Tools binaries and compiles a small C++ bridge.
 
 ## Solve a model
 
@@ -87,7 +87,7 @@ The default features include `text` for Protobuf text format and `views` for cal
 
 Set `ORTOOLS_ROOT` to the absolute path of an existing OR-Tools installation to use it instead of downloading binaries. To build from source, install [CMake](https://cmake.org/download/) and enable `build-libortools`. The default `download-libortools` feature takes effect when neither option applies.
 
-When you deploy an executable, copy the OR-Tools shared libraries and license notices alongside it.
+OR-Tools is part of your executable, which needs no other files to run. Ship the license notices with it.
 
 ## Resources
 

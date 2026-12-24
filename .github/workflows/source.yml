@@ -1,6 +1,7 @@
 name: source
 
 # A full OR-Tools build takes about an hour, so it runs only on demand.
+# docs/maintenance.md explains how to release the archives it packs.
 on:
   workflow_dispatch:
 
@@ -13,13 +14,52 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        # Static libraries need a linker, a C library, and a C++ library at
+        # least as new as the ones they were built with, so these images set
+        # the oldest systems that can link the archives.
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-2022
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            container: almalinux:8
+    name: test (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Install the toolchain in the container
+        if: matrix.container
+        run: |
+          dnf install -y cmake findutils gcc-toolset-11-gcc-c++ git make patch tar
+          echo /opt/rh/gcc-toolset-11/root/usr/bin >> "$GITHUB_PATH"
+          echo CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/opt/rh/gcc-toolset-11/root/usr/bin/gcc >> "$GITHUB_ENV"
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
           path: .cpsat-cache
-          key: ortools-source-${{ runner.os }}-${{ hashFiles('crates/cpsat-sys/build/**') }}
+          key: ortools-source-${{ matrix.target }}-${{ hashFiles('crates/cpsat-sys/build/**') }}
       - run: cargo test --locked --workspace --features cpsat/json,cpsat/build-libortools
+      - name: Pack the archive
+        run: |
+          name=ortools-${{ matrix.target }}
+          cd .cpsat-cache/source/*/
+          mkdir "$name"
+          cp -r install/include install/lib install/share "$name"
+          for source in build/_deps/*-src; do
+            notices="$name/share/licenses/$(basename "$source" -src)"
+            mkdir -p "$notices"
+            find "$source" -maxdepth 1 \( -name 'LICENSE*' -o -name 'COPYING*' \) -exec cp {} "$notices" \;
+          done
+          tar -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz"
+          mv "$name.tar.gz" "$OLDPWD"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ortools-${{ matrix.target }}
+          path: ortools-${{ matrix.target }}.tar.gz
