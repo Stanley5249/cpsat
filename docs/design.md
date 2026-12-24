@@ -30,7 +30,7 @@ crates/cpsat-sys      build/main.rs, raw extern "C" declarations, links = "ortoo
    |  (serialized bytes, one fn pointer + context per callback, opaque session)
 cpsat-sys/bridge      extern "C" over SolveWrapper and CpSatHelper
    |
-ortools.lib / libortools.so  (SolveCpModel)
+ortools.lib / libortools.a  (SolveCpModel)
 ```
 
 Rust owns the model, serialization, every model change, callback handling, and error interpretation. C++ owns solver execution, the active solve and its stop mechanism, and OR-Tools diagnostics. A bridge session lives for one solve and never holds a second copy of the model.
@@ -114,8 +114,7 @@ Each decision names the cost it accepts, so a review can weigh it against the ru
 - **Bridge build.** The `cc` crate with definitions read from `ortoolsTargets.cmake`, so the download mode needs no CMake. A new OR-Tools version can change that file's format.
 - **Download.** The system `curl` and `tar`, which bring the system proxy and CA store, and fail on a host without them. `build/fetch.rs` says when to switch to `ureq`.
 - **Cache.** Archives, extractions, and source builds live in `CPSAT_CACHE_DIR`, each filled once under a `File::lock`, which sets the MSRV.
-- **Linking.** Static on Windows, from an archive this repository builds, so an executable starts without Cargo. A Pixi package was the alternative, but its DLLs are found only inside `pixi run`. Shared on Linux, where an rpath is enough.
-- **Runtime libraries.** On Linux, hard-linked or copied into `OUT_DIR/runtime` with their license notices. A copy across volumes costs about 90 MB per `OUT_DIR`. The `cpsat-sys` build script explains why.
+- **Linking.** Static, from archives this repository builds, so an executable starts without Cargo. The cost is a source build of about an hour for each OR-Tools version, because OR-Tools publishes only shared libraries. A Pixi package was the alternative, but its libraries are found only inside `pixi run`.
 - **Errors.** A `thiserror` enum in `cpsat`, so callers can match on it, and `anyhow` in the build script, whose errors only a person reads.
 - **README links.** Use absolute GitHub URLs on `main` for guides outside the crate. Crates.io resolves relative links against the crate directory. Keep license links relative because each crate includes the license files. Guides on `main` may describe unreleased changes.
 - **Solver.** `CpModel::solve` for the plain case, and a `CpSolver` for callbacks and stops. `CpSolver<'a>` borrows each callback as `&'a mut dyn FnMut`, one list per kind like the bridge's three `add_*` functions. A plain reference has no drop glue, so a closure's borrows end at the solver's last use, which a boxed closure would hold until the solver drops. The cost is that a caller who keeps the solver in a variable binds each closure first.

@@ -1,7 +1,7 @@
 name: source
 
 # A full OR-Tools build takes about an hour, so it runs only on demand.
-# docs/maintenance.md explains how to release the Windows archive it packs.
+# docs/maintenance.md explains how to release the archives it packs.
 on:
   workflow_dispatch:
 
@@ -14,23 +14,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Static libraries need a linker at least as new as their compiler, so
-        # this image sets the oldest MSVC that can link the Windows archive.
-        os: [windows-2022, ubuntu-24.04]
+        # Static libraries need a linker, a C library, and a C++ library at
+        # least as new as the ones they were built with, so these images set
+        # the oldest systems that can link the archives.
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-2022
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            container: almalinux:8
+    name: test (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Install the toolchain in the container
+        if: matrix.container
+        run: |
+          dnf install -y cmake findutils gcc-toolset-11-gcc-c++ git make patch tar xz
+          echo /opt/rh/gcc-toolset-11/root/usr/bin >> "$GITHUB_PATH"
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
           path: .cpsat-cache
-          key: ortools-source-${{ runner.os }}-${{ hashFiles('crates/cpsat-sys/build/**') }}
+          key: ortools-source-${{ matrix.target }}-${{ hashFiles('crates/cpsat-sys/build/**') }}
       - run: cargo test --locked --workspace --features cpsat/json,cpsat/build-libortools
-      - name: Pack the Windows archive
-        if: runner.os == 'Windows'
-        shell: bash
+      - name: Pack the archive
         run: |
-          name=ortools-x86_64-pc-windows-msvc
+          name=ortools-${{ matrix.target }}
           cd .cpsat-cache/source/*/
           mkdir "$name"
           cp -r install/include install/lib install/share "$name"
@@ -40,10 +56,12 @@ jobs:
             find "$source" -maxdepth 1 \( -name 'LICENSE*' -o -name 'COPYING*' \) -exec cp {} "$notices" \;
           done
           # The Windows tar writes xz, and Git Bash puts its own first on PATH.
-          "$SYSTEMROOT/System32/tar.exe" -cJf "$GITHUB_WORKSPACE/$name.tar.xz" "$name"
-          cd "$GITHUB_WORKSPACE" && sha256sum "$name.tar.xz"
+          tar=tar
+          if [ "$RUNNER_OS" = Windows ]; then tar="$SYSTEMROOT/System32/tar.exe"; fi
+          "$tar" -cJf "$name.tar.xz" "$name"
+          sha256sum "$name.tar.xz"
+          mv "$name.tar.xz" "$OLDPWD"
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Windows'
         with:
-          name: ortools-x86_64-pc-windows-msvc
-          path: ortools-x86_64-pc-windows-msvc.tar.xz
+          name: ortools-${{ matrix.target }}
+          path: ortools-${{ matrix.target }}.tar.xz

@@ -58,9 +58,7 @@ pub fn build(cache: &Path, target: &str) -> Result<PathBuf> {
         key.update(part);
         key.update([0]);
     };
-    let windows = target.ends_with("-windows-msvc");
-    let hook = if windows { STATIC } else { "" };
-    for part in [artifacts::SOURCE.sha256, target, hook]
+    for part in [artifacts::SOURCE.sha256, target, STATIC]
         .iter()
         .chain(OPTIONS)
     {
@@ -90,13 +88,11 @@ pub fn build(cache: &Path, target: &str) -> Result<PathBuf> {
             .arg(&build)
             .args(OPTIONS)
             .arg(format!("-DCMAKE_INSTALL_PREFIX={}", install.display()));
-        if windows {
-            let hook = env::current_dir()?.join("build").join("static.cmake");
-            configure.arg(format!(
-                "-DCMAKE_PROJECT_INCLUDE_BEFORE={}",
-                hook.display().to_string().replace('\\', "/")
-            ));
-        }
+        let hook = env::current_dir()?.join("build").join("static.cmake");
+        configure.arg(format!(
+            "-DCMAKE_PROJECT_INCLUDE_BEFORE={}",
+            hook.display().to_string().replace('\\', "/")
+        ));
         fetch::run(&mut configure)?;
         // Multi-config generators such as Visual Studio need --config.
         fetch::run(
