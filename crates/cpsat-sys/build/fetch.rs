@@ -4,7 +4,7 @@
 //! Downloading and extracting shell out to `curl` and `tar`, which ship with
 //! Windows 10 and later and with common Linux distributions. They add no
 //! build-dependency compile time and use the system proxy and certificate
-//! store. Switch to `ureq` with the `tar` and `zip` crates if a supported
+//! store. Switch to `ureq` with the `tar` and `flate2` crates if a supported
 //! platform lacks either tool, or to extract only the files the build needs.
 
 use std::env;
@@ -104,7 +104,7 @@ fn download(archive: &Archive, dir: &Path) -> Result<PathBuf> {
     Ok(file)
 }
 
-// A GNU tar earlier on PATH, such as Git's, cannot read zip files, so use the
+// A GNU tar earlier on PATH, such as Git's, reads `C:` as a host, so use the
 // bsdtar that ships with Windows.
 #[cfg(windows)]
 fn tar() -> PathBuf {
