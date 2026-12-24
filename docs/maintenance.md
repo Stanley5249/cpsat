@@ -17,7 +17,7 @@ Checklists for the recurring upgrades. A step that names a CI check fails the bu
 Do this after a change to `SOURCE`, to the options in `crates/cpsat-sys/build/source.rs`, or to `static.cmake`.
 
 1. Run the `source` workflow on the branch, then download its archives with `gh run download`.
-2. Publish them under a new tag, such as `gh release create ortools-9.15 --latest=false ortools-*.tar.xz`. Never replace a published archive, because older commits pin its hash.
+2. Publish them under a new tag, such as `gh release create ortools-9.15 --latest=false ortools-*.tar.gz`. Never replace a published archive, because older commits pin its hash.
 3. Set the URLs and SHA-256 of `WINDOWS` and `LINUX` in `artifacts.rs`.
 
 ## Bump Buffa
